@@ -7,7 +7,7 @@ cmake --build build -j6
 cmake -S test_Clipforge -B tbuild -G Ninja                      # program and all tests
 cmake --build tbuild && ctest --test-dir tbuild
 \end{verbatim}
-The repository is split into \texttt{src\_Clipforge}, \texttt{doc\_Clipforge} and \texttt{test\_Clipforge}, siblings in one folder. The framework (\texttt{src\_VkCanvasLbLaw}, \texttt{src\_VulkanFontEngine}) comes as git submodules of \texttt{src\_Clipforge} (\texttt{git submodule update --init}).
+The repository is split into \texttt{src\_Clipforge}, \texttt{doc\_Clipforge} and \texttt{test\_Clipforge}, siblings in one folder. The framework (\texttt{src\_VulkanCanvas}, \texttt{src\_VulkanFontEngine}) comes as git submodules of \texttt{src\_Clipforge} (\texttt{git submodule update --init}).
 The checkout of \texttt{audio\_recorder} must be next to this one (or be named with \texttt{CLIPFORGE\_RECORDER\_DIR}) and have its submodules initialised. The shader compiler \texttt{slangc} is needed for the graphical program. The Arch package is built with \texttt{CLIPFORGE\_LOCAL\_SRC=<this checkout> makepkg -f} in \texttt{packaging/arch}.
 
 \section{Tests}

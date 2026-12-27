@@ -1,0 +1,85 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\usepackage[margin=1.8cm]{geometry}\usepackage{fvextra}
+\title{Clipforge: report of the split into src\_, doc\_ and test\_}\date{2026-12-25}
+\begin{document}\maketitle
+Historical record, in Spanish, as written that day: what was compared before and after, what passed, what was
+\textbf{not} tested and what was left to decide. Names and paths are those of that date and may have changed since.
+Lines about credentials and personal data were left out.
+\begin{Verbatim}[breaklines,breakanywhere,fontsize=\footnotesize]
+PRUEBA DE DIVISION clipforge -> src_Clipforge / doc_Clipforge / test_Clipforge   (2026-12-25)
+
+Origen: ~/code/minervarr/clipforge (HEAD 138dd12, arbol limpio; copia sin .git en _scratch/orig_Clipforge). Originales no tocados.
+Repos: git init -b main, 1 commit "initial import" (git_wrapper, autor nava, sin trailers), sin remoto ni push.
+
+1. ARBOL
+src_Clipforge  (65 entradas versionadas, 2 son gitlinks)  commit 507417e (REHECHO, ver seccion 8)
+  CMakeLists.txt .gitignore .gitmodules core/(25) store/(2) engine/(8) watch/(2) gui/(5) tools/(3: cf_analyze, clipforge_cli, stub_engine)
+  templates/(10) profiles/(3) packaging/arch/(PKGBUILD, clipforge.desktop)
+  third_party/src_VkCanvasLbLaw  = SUBMODULO -> https://github.com/minervarr/src_VkCanvasLbLaw.git  (gitlink d90c43f = HEAD remoto)
+  third_party/src_VulkanFontEngine = SUBMODULO -> https://github.com/minervarr/src_VulkanFontEngine.git (gitlink 2e2cc1b = HEAD remoto)
+doc_Clipforge  (17 ficheros)  commit 6c5b3fb (rehecho)
+  README.md CLAUDE.md (ambos con cabecera "SPLIT LAYOUT" y tabla ruta vieja->nueva) 7 .tex (audio-engine data-model manifest roadmap sync template-format validation-profile)
+  manual/(main.tex refs.bib latexmkrc README.tex chapters/3)  .gitignore
+test_Clipforge (10 ficheros)  commit f273e3f (rehecho)
+  CMakeLists.txt .gitignore tests/(8: core_test align_test engine_test template_test watch_test manifest_test model_test .cc + ffmpeg_crosscheck.sh)
+Nada anidado entre los tres (solo los 2 submodulos reglamentarios en src).
+
+2. DECISIONES
+- Variables: CMake de src: VK_CANVAS_DIR y FONT_ENGINE_DIR (cache, override) ahora por defecto = third_party/<submodulo> si esta inicializado, si no el hermano ../src_VkCanvasLbLaw / ../src_VulkanFontEngine.
+  VKC_DIR (vk_compute) se definia en el original pero NO se usa en el CMake de clipforge -> no se anade submodulo; el defecto pasa a ../src_VkCompute (solo informativo).
+  CMAKE_SOURCE_DIR/CMAKE_BINARY_DIR -> CMAKE_CURRENT_* en src (para poder ser subproyecto); sin eso los shaders/assets irian a otro sitio.
+- Submodulo con el camino original-nombre (Vk_Canvas_Lb_LAW, vulkan_font_engine) bajo third_party/ porque el original los tomaba como hermanos (../), imposible como submodulo.
+- audio_recorder (motor integrado recorder_core + cmake/RecorderSlangc.cmake + ui_min_text_size.gen.h + fuente cmu_serif_roman.ttf) NO es uno de los repos nuevos ni esta dividido: NO es submodulo.
+  Se mantiene CLIPFORGE_RECORDER_DIR (defecto: third_party/audio_recorder, luego ../audio_recorder). En el reparto hay que pasar -DCLIPFORGE_RECORDER_DIR=/ruta/audio_recorder; sin el, compila sin motor integrado ni GUI (verificado, 8/8 tests igual).
+  A decidir por el autor: dividir audio_recorder y anadirlo como submodulo (o su recorder_core).
+- LICENSE: el original NO tiene LICENSE (PKGBUILD dice license=('custom')). No se invento ninguna.
+- test_: CF_SRC_DIR (defecto ../src_Clipforge, FATAL_ERROR claro si falta, probado) y CF_DOC_DIR (defecto ../doc_Clipforge, solo WARNING: los tests no la necesitan). Debug por defecto. Mismos nombres de target y de test.
+- CF_DATA_DIR de los tests apunta a src_Clipforge (profiles/, templates/).
+- PKGBUILD: sin cambiar (usa CLIPFORGE_LOCAL_SRC = checkout de src_Clipforge; requiere submodulos inicializados y audio_recorder); no probado.
+- doc: manual cap. 03 con comandos nuevos; CLAUDE.md/README.md con cabecera; el resto conserva rutas viejas (historico).
+
+3. CTEST (Debug, Ninja; original = copia scratch con -DCLIPFORGE_RECORDER_DIR/VK_CANVAS_DIR/FONT_ENGINE_DIR a los originales ~/code/minervarr/...). 3 repeticiones cada uno: sin intermitentes.
+test                original | reparto
+core_test           Passed   | Passed
+ffmpeg_crosscheck   Passed   | Passed
+template_test       Passed   | Passed
+engine_test         Passed   | Passed
+cf_align_test       Passed   | Passed
+watch_test          Passed   | Passed
+manifest_test       Passed   | Passed
+model_test          Passed   | Passed
+Totales 8/8 vs 8/8. DIFERENCIA a reportar: en el original ctest listaba 19 tests: ademas de los 8, 11 registrados por el add_subdirectory de audio_recorder
+(flac_roundtrip_test, align_test, multi_test, multi_session_test, dsp_null_test, dsp_bench, a2dp_sbc_test, requantize_test, ring_buffer_test = "Not Run" (EXCLUDE_FROM_ALL); audio_catalog_check, audio_lean_proofs = Passed).
+No son tests de Clipforge; el reparto registra solo los 8 propios. Con la GUI: clipforge-gui compila en original (345 pasos) y en reparto (219 pasos, solo target de tests+program).
+Tambien probado: test_ sin recorder (8/8), src_ solo con recorder (205 pasos, compila clipforge-gui), -DCF_SRC_DIR=/nonexistent -> FATAL_ERROR claro.
+Nota: los submodulos del reparto (src_VkCanvasLbLaw/src_VulkanFontEngine) son los repos ya divididos, no los checkouts originales; el GUI compila y enlaza igual.
+Logs: ~/pkg_t30/split/_scratch/log_cf_{orig,split}_*.txt  (builds: orig_Clipforge/build, build_CF_split)
+
+4. DOCS: latexmk -lualatex en copia privada: original rc=0, 9 Warning, main.pdf; reparto rc=0, 9 Warning, main.pdf. Igual. latexmkrc conserva ruta absoluta ~/code/minervarr/latexApaSeveTemplate/tex (historica, doc_ solamente).
+6. NO CLASIFICADO: nada. .gitignore del original (/docs/manual/build/) -> doc_ (/manual/build/); src_ y test_ con build/.
+7. CAMBIOS NECESARIOS EN ORIGINAL/CONSUMIDORES: el original puede reemplazarse por los tres repos; quien construia con ../clipforge debe usar cmake -S test_Clipforge (o src_Clipforge) y pasar CLIPFORGE_RECORDER_DIR. Un CLAUDE.md/README.md del monolito queda en doc_.
+
+8. ACTUALIZACION 2026-12-25: ENLACES A MOTORES YA PUBLICADOS EN GITHUB (supera lo dicho arriba sobre submodulos/audio_recorder)
+- Submodulos: rutas renombradas third_party/Vk_Canvas_Lb_LAW -> third_party/src_VkCanvasLbLaw y third_party/vulkan_font_engine -> third_party/src_VulkanFontEngine
+  (el CMake solo las usa via cf_default_dir/VK_CANVAS_DIR/FONT_ENGINE_DIR; unico sitio a cambiar). Gitlinks = git ls-remote HEAD:
+  src_VkCanvasLbLaw d90c43f42bbea6a812e227918cd7e864c7535d3e ; src_VulkanFontEngine 2e2cc1bcd9c8696126f1f817668bd109b71efa83.
+  (antes be8467b y 75a59ff, eran los checkouts originales del monolito; ahora son el HEAD publicado.)
+- audio_recorder -> NO submodulo; variable CLIPFORGE_RECORDER_DIR con defecto hermano ../src_AudioRecorder (se elimina el defecto third_party/audio_recorder y ../audio_recorder).
+  Evidencia: (a) src_AudioRecorder/.gitmodules ya lleva audioengine (-> src_AudioEngine.git) y su CMake hace add_subdirectory(${PROJECT_SOURCE_DIR}/audioengine);
+  como submodulo de Clipforge quedaria Clipforge -> AudioRecorder -> AudioEngine (motor dentro de motor, submodulo anidado). (b) Clipforge no referencia audio_engine
+  directamente (grep en CMake/fuentes: nada; solo usa recorder_core y recorder/cmake/RecorderSlangc.cmake + 2 ficheros de recursos), asi que no hay que duplicarlo.
+  (c) Es el mismo patron hermano/variable que ya usaba el original. Hay que clonar el hermano con --recurse-submodules (para audioengine). PKGBUILD y test_ actualizados a ../src_AudioRecorder.
+  Sin el hermano, Clipforge sigue compilando sin motor integrado ni GUI (comportamiento anterior conservado).
+- src_VkCompute: sigue sin usarse en el CMake de clipforge; VKC_DIR queda informativo con defecto hermano ../src_VkCompute. Sin submodulo.
+- Commits unicos rehechos: src con reinit_con_submodulos.py (2 gitlinks verificados con ls-files -s, 65 entradas, status limpio); doc/test con rm -rf de ruta explicita, git init -b main, git_wrapper commit.
+  Primer intento dejo las carpetas viejas con contenido (se comitearon 333 ficheros); detectado, borradas por ruta explicita y repetido: 65 entradas.
+  Doc: README.md/CLAUDE.md con tabla de rutas nuevas; test_/CMakeLists.txt cabecera con nombres nuevos. Sin push, sin remoto.
+- LINEA BASE VS REPARTO con submodulos clonados de GitHub (_scratch/cf2: copia de src/test, git submodule update --init -> checked out d90c43f / 2e2cc1b;
+  hermano src_AudioRecorder clonado --recurse-submodules; cmake -S test_Clipforge -DCLIPFORGE_RECORDER_DIR=.../src_AudioRecorder, Ninja, Debug):
+  corrida 1/2/3: "built-in engine (audio_recorder): ON", build 219/219 (incluye clipforge_gui enlazado), ctest 100% tests passed out of 8 (16.3 s, 17.2 s, 15.9 s). Sin intermitentes.
+  Test a test identico a la linea base (core_test, ffmpeg_crosscheck, template_test, engine_test, cf_align_test, watch_test, manifest_test, model_test = Passed): 8/8 = 8/8.
+  Misma nota de antes: los 11 tests extra del add_subdirectory de audio_recorder en el original no cuentan (aqui no se registran los EXCLUDE_FROM_ALL).
+  Logs: _scratch/cf2/log_{cfg,build,ctest}_{1,2,3}.txt
+
+\end{Verbatim}
+\end{document}
